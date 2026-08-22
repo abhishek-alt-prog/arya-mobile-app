@@ -19,10 +19,12 @@ export default function AssessmentScreen({ route, navigation }: any) {
   const theme = SubjectTheme[lesson.subject];
 
   const [currentQ, setCurrentQ] = useState(0);
-  const [answers, setAnswers] = useState<Map<string, string>>(new Map());
+  const [answers, setAnswers] = useState<Map<string, { answer: string; timeSpentSeconds: number }>>(new Map());
   const [selectedOption, setSelectedOption] = useState<number | null>(null);
   const [fillText, setFillText] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [questionStartTime, setQuestionStartTime] = useState<number>(Date.now());
+  const [timeSpent, setTimeSpent] = useState<number>(0);
 
   const shakeAnim = useRef(new Animated.Value(0)).current;
   const fadeAnim = useRef(new Animated.Value(1)).current;
@@ -37,7 +39,16 @@ export default function AssessmentScreen({ route, navigation }: any) {
     Animated.timing(fadeAnim, { toValue: 1, duration: 300, useNativeDriver: true }).start();
     setSelectedOption(null);
     setFillText('');
+    setQuestionStartTime(Date.now());
+    setTimeSpent(0);
   }, [currentQ]);
+
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setTimeSpent(Math.floor((Date.now() - questionStartTime) / 1000));
+    }, 1000);
+    return () => clearInterval(interval);
+  }, [questionStartTime]);
 
   const recordAnswer = () => {
     if (!question) return;
@@ -61,7 +72,10 @@ export default function AssessmentScreen({ route, navigation }: any) {
     }
 
     const newAnswers = new Map(answers);
-    newAnswers.set(question.id, answer);
+    newAnswers.set(question.id, {
+      answer,
+      timeSpentSeconds: timeSpent
+    });
     setAnswers(newAnswers);
 
     if (isLast) {
@@ -71,12 +85,16 @@ export default function AssessmentScreen({ route, navigation }: any) {
     }
   };
 
-  const submitAll = async (finalAnswers: Map<string, string>) => {
+  const submitAll = async (finalAnswers: Map<string, { answer: string; timeSpentSeconds: number }>) => {
     setSubmitting(true);
     try {
       const answerList: AssessmentAnswer[] = [];
       finalAnswers.forEach((value, key) => {
-        answerList.push({ questionId: key, givenAnswer: value });
+        answerList.push({
+          questionId: key,
+          givenAnswer: value.answer,
+          timeSpentSeconds: value.timeSpentSeconds,
+        });
       });
 
       const result = await api.submitAssessment(lessonId, answerList);
@@ -113,6 +131,10 @@ export default function AssessmentScreen({ route, navigation }: any) {
         <Text style={styles.qCount}>
           {currentQ + 1}/{questions.length}
         </Text>
+        <View style={styles.timerBadge}>
+          <Feather name="clock" size={14} color={Colors.textSecondary} />
+          <Text style={styles.timerText}>{timeSpent}s</Text>
+        </View>
       </View>
 
       <ScrollView
@@ -284,6 +306,20 @@ const styles = StyleSheet.create({
   },
   progressBarFill: { height: '100%', borderRadius: 4 },
   qCount: { ...Fonts.caption, fontSize: FontSizes.sm, color: Colors.textSecondary },
+  timerBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    backgroundColor: Colors.background,
+    paddingHorizontal: 8,
+    paddingVertical: 4,
+    borderRadius: Radius.sm,
+  },
+  timerText: {
+    ...Fonts.caption,
+    fontSize: FontSizes.sm,
+    color: Colors.textSecondary,
+  },
 
   // Content
   scrollArea: { flex: 1 },

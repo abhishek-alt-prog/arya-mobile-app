@@ -14,21 +14,27 @@ export default function App() {
 
   const initializeApp = async () => {
     try {
-      // For now, create or fetch the default child profile.
-      // In production, this would be a profile selector.
-      //
-      // Try fetching the dashboard first — if no child exists, create one.
-      // We use a fixed child ID approach for this single-user system.
+      // First, try using the default child ID that the agent seeds lessons for.
+      // The default CHILD_ID is already 'arya-001' in api.ts.
+      try {
+        const dashboard = await api.getDashboard();
+        if (dashboard && dashboard.childId) {
+          // Dashboard loaded successfully — child exists, keep using this ID
+          setReady(true);
+          return;
+        }
+      } catch {
+        // Default child doesn't exist — fall through to create one
+      }
 
-      // Attempt to create a child (idempotent — BFF handles duplicates)
+      // Fallback: create a new child profile if none exists
       try {
         const child = await api.createChild('Arya', 7);
         if (child && child.id) {
           setChildId(child.id);
         }
       } catch {
-        // Child might already exist — that's fine.
-        // Use a default ID pattern (in production, persist this)
+        // Creation failed — that's OK, HomeScreen will show a retry
       }
 
       setReady(true);

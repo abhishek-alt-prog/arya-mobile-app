@@ -8,11 +8,14 @@ import {
   ActivityIndicator,
   Animated,
   Dimensions,
+  Image,
+  Alert,
 } from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { LinearGradient } from 'expo-linear-gradient';
-import { api, LessonDTO } from '../api';
+import { api, LessonDTO, BFF_BASE_URL } from '../api';
 import { Colors, Fonts, FontSizes, Spacing, Radius, Shadows, SubjectTheme } from '../theme';
+import { useAudioPlayer } from 'expo-audio';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
 
@@ -23,6 +26,15 @@ export default function LessonScreen({ route, navigation }: any) {
   const [currentSection, setCurrentSection] = useState(-1); // -1 = intro
   const fadeAnim = useRef(new Animated.Value(0)).current;
   const slideAnim = useRef(new Animated.Value(30)).current;
+  
+  const player = useAudioPlayer();
+
+  function playAudio(urlPath?: string | null) {
+    if (!urlPath) return;
+    const fullUrl = `${BFF_BASE_URL}${urlPath}`;
+    player.replace(fullUrl);
+    player.play();
+  }
 
   useEffect(() => {
     loadLesson();
@@ -36,7 +48,28 @@ export default function LessonScreen({ route, navigation }: any) {
       Animated.timing(fadeAnim, { toValue: 1, duration: 400, useNativeDriver: true }),
       Animated.timing(slideAnim, { toValue: 0, duration: 400, useNativeDriver: true }),
     ]).start();
-  }, [currentSection]);
+
+    // Auto-play audio for the current section
+    if (!lesson) return;
+    const sections = lesson.content?.sections || [];
+    const isIntro = currentSection === -1;
+    const isSummary = currentSection === sections.length;
+
+    let audioPath: string | null | undefined = null;
+    if (isIntro) {
+      audioPath = lesson.content?.audioUrl;
+    } else if (isSummary) {
+      audioPath = lesson.content?.summaryAudioUrl;
+    } else if (sections[currentSection]) {
+      audioPath = sections[currentSection].audioUrl;
+    }
+
+    if (audioPath) {
+      const fullUrl = `${BFF_BASE_URL}${audioPath}`;
+      player.replace(fullUrl);
+      player.play();
+    }
+  }, [currentSection, lesson]);
 
   const loadLesson = async () => {
     try {
@@ -132,6 +165,12 @@ export default function LessonScreen({ route, navigation }: any) {
                   {theme.emoji} {theme.label} · {lesson.unitName}
                 </Text>
               </View>
+              {lesson.content?.audioUrl && (
+                <TouchableOpacity onPress={() => playAudio(lesson.content!.audioUrl)} style={[styles.audioButton, { borderColor: theme.color }]}>
+                  <Feather name="volume-2" size={24} color={theme.color} />
+                  <Text style={[styles.audioButtonText, { color: theme.color }]}>Listen</Text>
+                </TouchableOpacity>
+              )}
               <Text style={styles.introText}>{lesson.content?.introduction}</Text>
             </View>
           )}
@@ -143,16 +182,24 @@ export default function LessonScreen({ route, navigation }: any) {
                 <Text style={styles.sectionNumberText}>{currentSection + 1}</Text>
               </View>
               <Text style={styles.sectionHeading}>{section.heading}</Text>
+              {section.audioUrl && (
+                <TouchableOpacity onPress={() => playAudio(section.audioUrl)} style={[styles.audioButton, { borderColor: theme.color }]}>
+                  <Feather name="volume-2" size={24} color={theme.color} />
+                  <Text style={[styles.audioButtonText, { color: theme.color }]}>Listen</Text>
+                </TouchableOpacity>
+              )}
               <Text style={styles.sectionBody}>{section.body}</Text>
 
-              {section.imageDescription && (
+              {section.imageUrl ? (
+                <Image source={{ uri: `${BFF_BASE_URL}${section.imageUrl}` }} style={styles.sectionImage} />
+              ) : section.imageDescription ? (
                 <View style={[styles.imagePlaceholder, { borderColor: theme.color + '30' }]}>
                   <Feather name="image" size={32} color={theme.color} />
                   <Text style={[styles.imagePlaceholderText, { color: theme.color }]}>
                     {section.imageDescription}
                   </Text>
                 </View>
-              )}
+              ) : null}
 
               {section.funFact && (
                 <View style={styles.funFactCard}>
@@ -324,6 +371,29 @@ const styles = StyleSheet.create({
     ...Fonts.caption,
     fontSize: FontSizes.sm,
     textAlign: 'center',
+  },
+  sectionImage: {
+    width: '100%',
+    height: 250,
+    borderRadius: Radius.lg,
+    marginTop: Spacing.lg,
+    resizeMode: 'contain',
+  },
+  audioButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'center',
+    gap: Spacing.sm,
+    paddingHorizontal: Spacing.md,
+    paddingVertical: Spacing.xs,
+    borderWidth: 1,
+    borderRadius: Radius.round,
+    marginTop: Spacing.md,
+    marginBottom: Spacing.md,
+  },
+  audioButtonText: {
+    ...Fonts.bodyBold,
+    fontSize: FontSizes.md,
   },
   funFactCard: {
     flexDirection: 'row',

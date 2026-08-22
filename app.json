@@ -23,13 +23,17 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": false
+      "predictiveBackGestureEnabled": false,
+      "package": "com.arya.world"
     },
     "web": {
       "favicon": "./assets/favicon.png"
     },
     "extra": {
       "bffBaseUrl": "http://192.168.1.100:8080"
-    }
+    },
+    "plugins": [
+      "expo-audio"
+    ]
   }
 }

@@ -4,10 +4,10 @@
 
 // ── CONFIGURATION ──────────────────────────────────────────────────
 // Update this to your Mac Mini's local IP address
-const BFF_BASE_URL = 'http://192.168.1.100:8080';
+export const BFF_BASE_URL = 'http://localhost:8080';
 
 // Hardcoded for now — will come from a profile selector later
-let CHILD_ID = '';
+let CHILD_ID = 'arya-001';
 
 export function setChildId(id: string) {
   CHILD_ID = id;
@@ -20,14 +20,33 @@ export function getChildId(): string {
 // ── HTTP helpers ────────────────────────────────────────────────────
 
 async function get<T>(path: string): Promise<T> {
-  const resp = await fetch(`${BFF_BASE_URL}${path}`, {
-    method: 'GET',
-    headers: { 'Content-Type': 'application/json' },
-  });
-  if (!resp.ok) {
-    throw new Error(`GET ${path} failed: ${resp.status}`);
+  console.log(`[API] GET ${path}`);
+  try {
+    const resp = await fetch(`${BFF_BASE_URL}${path}`, {
+      method: 'GET',
+      headers: { 
+        'Content-Type': 'application/json',
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Pragma': 'no-cache',
+        'Expires': '0'
+      },
+    });
+    console.log(`[API] GET ${path} -> Status: ${resp.status}`);
+    if (!resp.ok) {
+      const errorText = await resp.text();
+      console.log(`[API] GET ${path} -> Error:`, errorText);
+      throw new Error(`GET ${path} failed: ${resp.status}`);
+    }
+    const data = await resp.json();
+    console.log(`[API] GET ${path} -> Success: parsed ${JSON.stringify(data).length} bytes`);
+    if (path.includes('/lessons/')) {
+      console.log(`[API] GET lessons data:`, JSON.stringify(data).substring(0, 200));
+    }
+    return data;
+  } catch (err) {
+    console.log(`[API] GET ${path} -> Exception:`, err);
+    throw err;
   }
-  return resp.json();
 }
 
 async function post<T>(path: string, body?: unknown): Promise<T> {
@@ -101,20 +120,24 @@ export interface ContentSection {
   body: string;
   imageDescription: string | null;
   imageUrl: string | null;
+  audioUrl?: string;
   funFact: string | null;
 }
 
 export interface LessonContent {
   title: string;
   introduction: string;
+  audioUrl?: string;
   sections: ContentSection[];
   summary: string;
+  summaryAudioUrl?: string;
 }
 
 export interface Question {
   id: string;
   type: QuestionType;
   questionText: string;
+  audioUrl?: string;
   hint: string | null;
   options: string[] | null;
   correctOptionIndex: number | null;
@@ -142,6 +165,7 @@ export interface LessonDTO {
 export interface AssessmentAnswer {
   questionId: string;
   givenAnswer: string;
+  timeSpentSeconds?: number;
 }
 
 export interface AssessmentResultDTO {

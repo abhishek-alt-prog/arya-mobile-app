@@ -29,7 +29,10 @@ export default function SubjectScreen({ route, navigation }: any) {
 
   const loadLessons = async () => {
     try {
+      console.log(`Fetching lessons for subject: ${subject}`);
       const data = await api.getLessonsForSubject(subject);
+      console.log(`Fetched ${data.length} lessons`);
+      console.log('Lesson data:', data);
       setLessons(data);
     } catch (err) {
       console.error('Failed to load lessons:', err);
