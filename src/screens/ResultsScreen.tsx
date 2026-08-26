@@ -185,11 +185,38 @@ export default function ResultsScreen({ route, navigation }: any) {
         {/* Bottom buttons */}
         <View style={styles.bottomButtons}>
           <TouchableOpacity
-            style={styles.homeButton}
+            style={styles.primaryButton}
+            onPress={async () => {
+              if (result.starRating >= 3) {
+                // Fetch next lesson and go to it
+                try {
+                  const nextLesson = await api.getNextLesson();
+                  if (nextLesson && nextLesson.id) {
+                    navigation.replace('Lesson', { lessonId: nextLesson.id });
+                  } else {
+                    navigation.popToTop(); // fallback to home
+                  }
+                } catch (e) {
+                  navigation.popToTop();
+                }
+              } else {
+                // Retry current lesson
+                navigation.replace('Lesson', { lessonId: lesson.id });
+              }
+            }}
+            activeOpacity={0.8}
+          >
+            <Text style={styles.primaryButtonText}>
+              {result.starRating >= 3 ? 'Next Lesson 🚀' : 'Retry Lesson 🔄'}
+            </Text>
+          </TouchableOpacity>
+
+          <TouchableOpacity
+            style={styles.secondaryButton}
             onPress={() => navigation.popToTop()}
             activeOpacity={0.8}
           >
-            <Text style={styles.homeButtonText}>Back Home 🏠</Text>
+            <Text style={styles.secondaryButtonText}>Back Home 🏠</Text>
           </TouchableOpacity>
         </View>
       </LinearGradient>
@@ -306,17 +333,31 @@ const styles = StyleSheet.create({
   bottomButtons: {
     padding: Spacing.xl,
     paddingBottom: 50,
+    gap: Spacing.md,
   },
-  homeButton: {
+  primaryButton: {
     backgroundColor: '#FFF',
     paddingVertical: Spacing.md,
     borderRadius: Radius.lg,
     alignItems: 'center',
     ...Shadows.button,
   },
-  homeButtonText: {
+  primaryButtonText: {
     ...Fonts.subheading,
     fontSize: FontSizes.lg,
     color: Colors.primary,
+  },
+  secondaryButton: {
+    backgroundColor: 'transparent',
+    paddingVertical: Spacing.md,
+    borderRadius: Radius.lg,
+    alignItems: 'center',
+    borderWidth: 2,
+    borderColor: '#FFFFFF60',
+  },
+  secondaryButtonText: {
+    ...Fonts.subheading,
+    fontSize: FontSizes.lg,
+    color: '#FFF',
   },
 });
